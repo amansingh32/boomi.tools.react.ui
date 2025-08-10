@@ -1,0 +1,25 @@
+.card-body {
+  font-size: 0.65rem;
+}
+
+div.d-flex {
+  font-size: 0.75rem;
+  font-weight: bold;
+}
+
+/* .refresh-btn {
+  --bs-btn-font-size: 0.65rem;
+} */
+
+.spin-icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
