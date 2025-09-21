@@ -24,12 +24,21 @@ const ProcessLogDashboard = () => {
 
   const apps = useMemo(() => ["MES", "APS"], []);
   const sites = useMemo(() => ["2011", "3001", "MI23"], []);
-  
- const siteCountryMap = {
-  "2011": "Australia",
-  "3001": "Thailand",
-  "MI23": "Japan"
-   };
+
+  const siteCountryMap = {
+    "2011": "Australia",
+    "3001": "Thailand",
+    "MI23": "Japan"
+  };
+
+  const procNameMap = useMemo(() => ({
+    "2011||MES": "USP_ProcessLog_Get",
+    "2011||APS": "USP_ProcessLog_Get",
+    "3001||MES": "USP_ProcessLog_Get",
+    "MI23||MES": "USP_ProcessLog_Get"
+  }), []);
+
+  const databaseIdentifier = "ASIA_Log";
 
 
   const processLogService = useMemo(() => new ProcessLogService(), []);
@@ -57,16 +66,19 @@ const ProcessLogDashboard = () => {
     const requests = [];
     for (const site of sites) {
       for (const app of apps) {
+        const identifier = `${site}||${app}`;
         requests.push({
           site,
           app,
           startDate: formatDateTime(startDate),
           endDate: formatDateTime(endDate, true),
+          databaseIdentifier,
+          procName: procNameMap[identifier] || `PROC_${site}_${app}_LOG`
         });
       }
     }
     return requests;
-  }, [sites, apps, startDate, endDate]);
+  }, [sites, apps, startDate, endDate, databaseIdentifier, procNameMap]);
 
   const fetchAllData = useCallback(
     async (showToast = true) => {
@@ -120,6 +132,8 @@ const ProcessLogDashboard = () => {
         app,
         startDate: formatDateTime(startDate),
         endDate: formatDateTime(endDate, true),
+        databaseIdentifier,
+        procName: procNameMap[identifier] || `PROC_${site}_${app}_LOG`
       };
 
       const response = await processLogService.fetchProcessLog(payload);
@@ -147,7 +161,7 @@ const ProcessLogDashboard = () => {
   };
 
   const formatTime = (timeString) => {
-    if (!timeString) return "";
+    if (!timeString) return "In Progress";
     const date = new Date(timeString);
     return date
       .toLocaleString("en-GB", {
@@ -162,6 +176,29 @@ const ProcessLogDashboard = () => {
       .replace(",", "");
   };
 
+  const calculateTimeDiff = (startDate, endDate) => {
+    const date1 = new Date(startDate);
+    const date2 = new Date(!endDate ? Date.now() : endDate);
+
+
+
+    let diffMs = Math.abs(date2.getTime() - date1.getTime());
+
+    const hours = Math.floor(diffMs / (1000 * 60 * 60));
+    diffMs %= (1000 * 60 * 60);
+
+    const minutes = Math.floor(diffMs / (1000 * 60));
+    diffMs %= (1000 * 60);
+
+    const seconds = Math.floor(diffMs / 1000);
+    diffMs %= 1000;
+
+
+    const format = (num, digits = 2) => String(num).padStart(digits, "0");
+
+    return `${format(hours)}:${format(minutes)}:${format(seconds)}`;
+  };
+
   const columns = [
     {
       header: "S.No",
@@ -171,16 +208,15 @@ const ProcessLogDashboard = () => {
     {
       header: "Process Name",
       accessor: "name",
-      cellClassName: () => "text-truncate",
+      cellClassName: () => "text-truncate w-auto",
     },
     {
       header: "Count",
       accessor: "record",
       render: (item) => (
         <span
-          className={`badge ${
-            item.record > 0 ? "text-success" : "text-danger"
-          }`}
+          className={`badge ${item.record > 0 ? "text-success" : "text-danger"
+            }`}
         >
           {item.record || 0}
         </span>
@@ -195,6 +231,11 @@ const ProcessLogDashboard = () => {
       header: "End Time",
       accessor: "endTime",
       render: (item) => formatTime(item.endTime),
+    },
+    {
+      header: "Time Difference",
+      accessor: "timeDiff",
+      render: (item) => calculateTimeDiff(item.startTime, item.endTime),
     },
   ];
 
@@ -269,12 +310,12 @@ const ProcessLogDashboard = () => {
                 <Card.Header className="d-flex justify-content-between align-items-center py-2 bg-light">
                   <div style={{ fontSize: "12px", fontWeight: "bold" }}>
                     {siteCountryMap[site] || "Unknown"}: {site}
-                   
-                  {app && (
-                     <span className="ms-1">
-                     <span style={{ position: "relative", top: "-2px" }}>|</span> {app}
-                     </span>
-                   )}
+
+                    {app && (
+                      <span className="ms-1">
+                        <span style={{ position: "relative", top: "-2px" }}>|</span> {app}
+                      </span>
+                    )}
                     {!result.success && (
                       <span
                         className="badge bg-danger ms-2"

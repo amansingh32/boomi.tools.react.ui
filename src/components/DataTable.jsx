@@ -49,7 +49,14 @@ const DataTable = ({
         <thead className="table-light">
           <tr>
             {columns.map((column, index) => (
-              <th key={index} className={column.headerClassName || ""}>
+              <th key={index} 
+              style={{
+                width :['name','serialNumber'].includes(column?.accessor)?'0':"auto"
+               
+              }} 
+              className={column.headerClassName || ""}
+              
+              >
                 {column.header}
               </th>
             ))}

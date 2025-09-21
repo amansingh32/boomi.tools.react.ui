@@ -77,7 +77,9 @@ export default function PersonList() {
             key={p.id}
             className="list-group-item d-flex justify-content-between align-items-center"
           >
-            <span>{p.name}</span>
+               {/* <span>{p.name}</span>*/}
+                <span dangerouslySetInnerHTML={{ __html: p.name }} />
+
             <div>
               <button
                 className="btn btn-sm btn-outline-primary me-2"

@@ -14,12 +14,15 @@ class GraphBacklogService extends ApiService {
   /**
    * Fetch backlog data for 2011 MES
    * @param {string} dbIdentifier - Database identifier (required)
+   * @param {string} procName - Procedure name (required)
    * @param {string} startDate - Start date in ISO format (optional)
    * @param {string} endDate - End date in ISO format (optional)
+   * @param {number} id - ID for incremental fetching (optional)
    * @returns {Promise<Object>} API response object
    */
   async getBacklog2011Mes(
     dbIdentifier,
+    procName,
     startDate = null,
     endDate = null,
     id = null
@@ -32,8 +35,16 @@ class GraphBacklogService extends ApiService {
       };
     }
 
+    if (!procName) {
+      return {
+        success: false,
+        error: "procName is required",
+        status: 400,
+      };
+    }
+
     // Build query parameters
-    const params = { dbIdentifier };
+    const params = { dbIdentifier, procName };
 
     if (startDate) {
       // Ensure proper URL encoding for ISO date format
@@ -62,18 +73,24 @@ class GraphBacklogService extends ApiService {
   /**
    * Convenience method to get backlog data for a specific date range
    * @param {string} dbIdentifier - Database identifier
+   * @param {string} procName - Procedure name
    * @param {Date} startDate - Start date as Date object
    * @param {Date} endDate - End date as Date object
+   * @param {number} id - ID for incremental fetching (optional)
    * @returns {Promise<Object>} API response object
    */
-  async getBacklogByDateRange(dbIdentifier, startDate, endDate, id = null) {
-    // const formatDate = (date) => {
-    //   return date.toISOString().split(".")[0]; // Remove milliseconds
-    // };
+  async getBacklogByDateRange(
+    dbIdentifier,
+    procName,
+    startDate,
+    endDate,
+    id = null
+  ) {
     const formatDate = (date) => date.toISOString(); // Don't strip 'Z'
 
     return await this.getBacklog2011Mes(
       dbIdentifier,
+      procName,
       formatDate(startDate),
       formatDate(endDate),
       id
@@ -83,38 +100,51 @@ class GraphBacklogService extends ApiService {
   /**
    * Convenience method to get backlog data for today
    * @param {string} dbIdentifier - Database identifier
+   * @param {string} procName - Procedure name
    * @returns {Promise<Object>} API response object
    */
-  async getTodaysBacklog(dbIdentifier) {
+  async getTodaysBacklog(dbIdentifier, procName) {
     const today = new Date();
     const startOfDay = new Date(today.setHours(0, 0, 0, 0));
     const endOfDay = new Date(today.setHours(23, 59, 59, 999));
 
-    return await this.getBacklogByDateRange(dbIdentifier, startOfDay, endOfDay);
+    return await this.getBacklogByDateRange(
+      dbIdentifier,
+      procName,
+      startOfDay,
+      endOfDay
+    );
   }
 
   /**
    * Convenience method to get backlog data for yesterday
    * @param {string} dbIdentifier - Database identifier
+   * @param {string} procName - Procedure name
    * @returns {Promise<Object>} API response object
    */
-  async getYesterdaysBacklog(dbIdentifier) {
+  async getYesterdaysBacklog(dbIdentifier, procName) {
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
 
     const startOfDay = new Date(yesterday.setHours(0, 0, 0, 0));
     const endOfDay = new Date(yesterday.setHours(23, 59, 59, 999));
 
-    return await this.getBacklogByDateRange(dbIdentifier, startOfDay, endOfDay);
+    return await this.getBacklogByDateRange(
+      dbIdentifier,
+      procName,
+      startOfDay,
+      endOfDay
+    );
   }
 
   /**
    * Convenience method to get backlog data for last N days
    * @param {string} dbIdentifier - Database identifier
+   * @param {string} procName - Procedure name
    * @param {number} days - Number of days to look back
    * @returns {Promise<Object>} API response object
    */
-  async getBacklogForLastNDays(dbIdentifier, days = 7) {
+  async getBacklogForLastNDays(dbIdentifier, procName, days = 7) {
     const endDate = new Date();
     const startDate = new Date();
     startDate.setDate(startDate.getDate() - days);
@@ -124,6 +154,7 @@ class GraphBacklogService extends ApiService {
 
     return await this.getBacklogByDateRange(
       dbIdentifier,
+      procName,
       startOfPeriod,
       endOfPeriod
     );
@@ -132,14 +163,20 @@ class GraphBacklogService extends ApiService {
   /**
    * Convenience method to get backlog data for the last N hours
    * @param {string} dbIdentifier - Database identifier
+   * @param {string} procName - Procedure name
    * @param {number} hours - Number of hours to look back
    * @returns {Promise<Object>} API response object
    */
-  async getBacklogForLastNHours(dbIdentifier, hours = 1) {
+  async getBacklogForLastNHours(dbIdentifier, procName, hours = 1) {
     const endDate = new Date(); // current time
     const startDate = new Date(endDate.getTime() - hours * 60 * 60 * 1000); // N hours ago
 
-    return await this.getBacklogByDateRange(dbIdentifier, startDate, endDate);
+    return await this.getBacklogByDateRange(
+      dbIdentifier,
+      procName,
+      startDate,
+      endDate
+    );
   }
 }
 

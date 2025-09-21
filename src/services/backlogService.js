@@ -7,13 +7,18 @@ class BacklogService extends ApiService {
   }
 
   // Fetch backlog data for a specific database
-  async fetchBacklogData(databaseIdentifier , disableSort =false) {
-    const result = await this.get("/backlog", { databaseIdentifier });
+  async fetchBacklogData(databaseIdentifier, procName, disableSort = false) {
+    const result = await this.get("/backlog", {
+      databaseIdentifier,
+      procName,
+    });
 
     if (result.success) {
       // Sort data by rowCount in descending order
-      const data =disableSort ? result.data:result.data.sort((a,b) => b.backlogCount  - a.backlogCount);
-      return{
+      const data = disableSort
+        ? result.data
+        : result.data.sort((a, b) => b.backlogCount - a.backlogCount);
+      return {
         ...result,
         data,
       };
@@ -23,9 +28,9 @@ class BacklogService extends ApiService {
   }
 
   // Fetch backlog data for multiple databases
-  async fetchMultipleBacklogData(databaseIdentifiers) {
-    const promises = databaseIdentifiers.map((dbId) =>
-      this.fetchBacklogData(dbId)
+  async fetchMultipleBacklogData(databaseIdentifiers, procNames) {
+    const promises = databaseIdentifiers.map((dbId, index) =>
+      this.fetchBacklogData(dbId, procNames[index])
     );
 
     try {

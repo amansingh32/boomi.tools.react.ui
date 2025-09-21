@@ -25,7 +25,7 @@ ChartJS.register(
 
 const ProgressiveLineChart = ({
   data = [],
-  title = "Progressive Line Chart",
+  title = "",
   height = 300,
   animationDuration = 1000,
   progressiveSpeed = 100, // milliseconds between each point
@@ -142,14 +142,12 @@ const ProgressiveLineChart = ({
     disableAnimation,
   ]);
 
-  // Generate chart data based on displayed data
   const chartData = React.useMemo(() => {
     if (!displayedData.length || !processedData.datasets) {
       return { labels: [], datasets: [] };
     }
 
     const datasets = processedData.datasets.map((dataset) => {
-      // Get only the data points for this specific metric, sorted by timestamp
       const metricPoints = displayedData
         .filter((item) => item.name === dataset.metricName)
         .sort((a, b) => new Date(a.dt) - new Date(b.dt));
@@ -238,14 +236,14 @@ const ProgressiveLineChart = ({
           },
         },
       },
-      title: {
-        display: !!title,
-        text: title,
-        font: {
-          size: 14,
-          weight: "bold",
-        },
-      },
+      // title: {
+      //   display: !!title,
+      //   text: title,
+      //   font: {
+      //     size: 14,
+      //     weight: "bold",
+      //   },
+      // },
       tooltip: {
         mode: "index",
         intersect: false,
@@ -258,14 +256,14 @@ const ProgressiveLineChart = ({
     },
     scales: {
       x: {
-        display: true,
-        title: {
-          display: true,
-          text: "Time",
-          font: {
-            size: 12,
-          },
-        },
+        // display: true,
+        // title: {
+        //   display: true,
+        //   text: "Time",
+        //   font: {
+        //     size: 12,
+        //   },
+        // },
         ticks: {
           font: {
             size: 10,
@@ -317,9 +315,11 @@ const ProgressiveLineChart = ({
     );
   }
 
+
   return (
     <div style={{ height: `${height}px`, width: "100%" }}>
-      <Line ref={chartRef} data={chartData} options={options} />
+      
+      <Line  ref={chartRef} data={chartData} options={options} />
     </div>
   );
 };

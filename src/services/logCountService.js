@@ -6,9 +6,12 @@ class LogCountService extends ApiService {
     super(baseURL);
   }
 
-  // Fetch log count data for a specific database
-  async fetchLogCountData(databaseIdentifier) {
-    const result = await this.get("/log-count", { db: databaseIdentifier });
+  // Fetch log count data for a specific database and procedure
+  async fetchLogCountData(databaseIdentifier, procName) {
+    const result = await this.get("/log-count", {
+      db: databaseIdentifier,
+      procName: procName,
+    });
 
     if (result.success) {
       // Convert array to object for easier lookup by procedure name
@@ -27,9 +30,9 @@ class LogCountService extends ApiService {
     return result;
   }
 
-  async fetchMultipleLogCountData(databaseIdentifiers) {
-    const promises = databaseIdentifiers.map((dbId) =>
-      this.fetchLogCountData(dbId)
+  async fetchMultipleLogCountData(databaseIdentifiers, procNames) {
+    const promises = databaseIdentifiers.map((dbId, index) =>
+      this.fetchLogCountData(dbId, procNames[index])
     );
 
     try {
@@ -52,7 +55,7 @@ class LogCountService extends ApiService {
 
       return processedResults;
     } catch (error) {
-      throw new error(
+      throw new Error(
         `Failed to fetch multiple log count data: ${error.message}`
       );
     }

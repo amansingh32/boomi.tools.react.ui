@@ -10,10 +10,16 @@ const Navigation = () => {
     { path: "/", label: "Home" },
     { path: "/person-list", label: "Boomi Team" },
     { path: "/backlog-eu", label: "Backlog EU" },
-    { path: "/backlog-apac", label: "Backlog APAC" },
-    { path: "/process-log", label: "Process Log" },
+    { path: "/backlog-aus", label: "Backlog AUS" },
     { path: "/backlog-USA", label: "Backlog USA" },
-    { path: "/Log-data" , label:"LogData"},
+    { path: "/backlog-thailand", label: "Backlog Thailand" },
+    { path: "/backlog-china", label: "Backlog China" },
+    { path: "/backlog-chinayan", label: "Backlog China Yan" },
+    { path: "/backlog-Japan", label: "Backlog Japan" },
+    { path: "/process-log", label: "Apac Process Log" },
+    { path: "/China-processlog", label: "China processlog" },
+    { path: "/Log-data", label: "LogData" },
+    { path: "/docs", label: "File Uploader" }
   ];
 
   return (
@@ -24,15 +30,15 @@ const Navigation = () => {
       className="fw-bold"
       style={{ fontSize: "11px", padding: "0px" }}
     >
-      <Container fluid className="position-relative">
-        {/* Brand centered */}
+      <Container fluid>
+        {/*  Brand on extreme left  */}
         <Navbar.Brand
           as={Link}
           to="/"
-          className="position-absolute top-50 start-50 translate-middle text-center"
+          className="fw-bold me-3"
           style={{ fontSize: "18px" }}
         >
-          ESB Dashboard App
+          ESB
         </Navbar.Brand>
 
         {/* Toggle and nav links */}
@@ -44,7 +50,7 @@ const Navigation = () => {
                 as={Link}
                 to={item.path}
                 key={item.path}
-                active={location.pathname === item.path}
+                active={location.pathname === item.path ? "active fw-bold" : ""}
               >
                 {item.label}
               </Nav.Link>

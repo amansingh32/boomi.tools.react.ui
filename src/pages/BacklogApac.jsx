@@ -28,16 +28,54 @@ import GraphBacklogService from "../services/GraphBacklogService";
 import AutoRefresh from "../components/AutoRefresh";
 import DataTable from "../components/DataTable";
 import ProgressiveLineChart from "../components/ProgressiveLineChart";
+import axios from "axios";
+import ProgressLogCountChart from "../components/LogCountChart";
 
 const BacklogApac = () => {
   // Preset database identifiers
   const DATABASE_IDENTIFIERS = useMemo(() => ["AU.MAPEX.QA"], []);
   const LOG_IDENTIFIERS = useMemo(() => ["ASIA_Log"], []);
+  const BACKLOG_PROC_NAMES = useMemo(() => ["USP_INB_BACKLOG_Count"], []); // Backlog service procedures
+  const LOG_COUNT_PROC_NAMES = useMemo(() => ["USP_INB_LOG_COUNT"], []); // Log count service procedures
+  const GRAPH_BACKLOG_PROC_NAMES = useMemo(
+    () => ["USP_Backlog_2011_MES_Get"],
+    []
+  ); // Graph backlog service procedures
 
   // Mapping between database identifiers and their corresponding log identifiers
   const DB_TO_LOG_MAPPING = useMemo(
     () => ({
       "AU.MAPEX.QA": "ASIA_Log",
+    }),
+    []
+  );
+
+  // Mapping between database identifiers and their corresponding backlog procedure names
+  const DB_TO_BACKLOG_PROC_MAPPING = useMemo(
+    () => ({
+      "AU.MAPEX.QA": "USP_INB_BACKLOG_Count",
+    }),
+    []
+  );
+  const DB_TO_BACKLOG_PROC_MAPPING1 = useMemo(
+    () => ({
+      "AU.MAPEX.QA": "BOOMI_GET_DATA_BY_DATE",
+    }),
+    []
+  );
+
+  // Mapping between database identifiers and their corresponding log count procedure names
+  const DB_TO_LOG_COUNT_PROC_MAPPING = useMemo(
+    () => ({
+      "AU.MAPEX.QA": "USP_INB_LOG_COUNT",
+    }),
+    []
+  );
+
+  // Mapping between database identifiers and their corresponding graph backlog procedure names
+  const DB_TO_GRAPH_BACKLOG_PROC_MAPPING = useMemo(
+    () => ({
+      "AU.MAPEX.QA": "USP_Backlog_2011_MES_Get",
     }),
     []
   );
@@ -48,6 +86,7 @@ const BacklogApac = () => {
 
   const [backlogData, setBacklogData] = useState({});
   const [logCountData, setLogCountData] = useState({});
+  const [logCountData1, setLogCountData1] = useState({});
   const [graphData, setGraphData] = useState({});
   const [graphLastIds, setGraphLastIds] = useState({}); // Track last IDs for each database
   const [isInitialGraphLoad, setIsInitialGraphLoad] = useState({}); // Track if initial load is done
@@ -62,7 +101,9 @@ const BacklogApac = () => {
 
   // DateTime range picker states
   const [dateTimeRange, setDateTimeRange] = useState({});
+  const [dateTimeRangeLog, setDateTimeRangeLog] = useState({}); // state for date time range lo count
   const [showDateTimePicker, setShowDateTimePicker] = useState({});
+  const [showDateTimePickerLog, setShowDateTimePickerLog] = useState({}); // for date time picker log count
 
   // Auto-refresh is disabled - remove any intervals if they exist
   useEffect(() => {
@@ -115,9 +156,11 @@ const BacklogApac = () => {
     const initialLoadStates = {};
     const initialDateTimeRanges = {};
     const initialShowPickers = {};
+    const initialDateTimeRangesLog = {};
 
     const now = new Date();
     const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+    const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000); // for log count date range default one week
 
     DATABASE_IDENTIFIERS.forEach((dbId) => {
       initialTabs[dbId] = "table";
@@ -126,12 +169,19 @@ const BacklogApac = () => {
         fromDateTime: oneHourAgo.toISOString().slice(0, 16),
         toDateTime: now.toISOString().slice(0, 16),
       };
+      initialDateTimeRangesLog[dbId] = {
+        fromDateTime: oneWeekAgo.toISOString().slice(0, 16),
+        toDateTime: now.toISOString().slice(0, 16),
+      };
       initialShowPickers[dbId] = false;
     });
+
+    console.log("hello", initialDateTimeRanges);
 
     setActiveTab(initialTabs);
     setIsInitialGraphLoad(initialLoadStates);
     setDateTimeRange(initialDateTimeRanges);
+    setDateTimeRangeLog(initialDateTimeRangesLog);
     setShowDateTimePicker(initialShowPickers);
   }, [DATABASE_IDENTIFIERS]);
 
@@ -173,18 +223,27 @@ const BacklogApac = () => {
 
       try {
         const logIdentifier = DB_TO_LOG_MAPPING[dbIdentifier];
+        const graphProcName = DB_TO_GRAPH_BACKLOG_PROC_MAPPING[dbIdentifier];
+
         if (!logIdentifier) {
           throw new Error(
             `No log identifier found for database: ${dbIdentifier}`
           );
         }
 
+        if (!graphProcName) {
+          throw new Error(
+            `No graph procedure name found for database: ${dbIdentifier}`
+          );
+        }
+
         let result;
         const isInitial = !isInitialGraphLoad[dbIdentifier];
         const currentRange = dateTimeRange[dbIdentifier];
+        console.log(currentRange);
 
         if (useCustomRange && currentRange) {
-          // FIXED: Use the proper service method with Date objects
+          // FIXED: Use the proper service method with Date objects and procName
           const fromDate = new Date(currentRange.fromDateTime);
           const toDate = new Date(currentRange.toDateTime);
 
@@ -195,6 +254,7 @@ const BacklogApac = () => {
 
           result = await graphBacklogService.getBacklogByDateRange(
             logIdentifier,
+            graphProcName,
             fromDate,
             toDate,
             null
@@ -203,6 +263,7 @@ const BacklogApac = () => {
           // Initial load - fetch last 1 hour data
           result = await graphBacklogService.getBacklogForLastNHours(
             logIdentifier,
+            graphProcName,
             1
           );
         } else {
@@ -211,6 +272,7 @@ const BacklogApac = () => {
           if (lastId != null) {
             result = await graphBacklogService.getBacklog2011Mes(
               logIdentifier,
+              graphProcName,
               null,
               null,
               lastId
@@ -219,6 +281,7 @@ const BacklogApac = () => {
             // Fallback to last 1 hour if no lastId
             result = await graphBacklogService.getBacklogForLastNHours(
               logIdentifier,
+              graphProcName,
               1
             );
           }
@@ -278,8 +341,8 @@ const BacklogApac = () => {
             const message = useCustomRange
               ? `Chart data loaded for custom range (${dataCount} records)`
               : isInitial
-              ? `Chart data loaded for ${dbIdentifier} (${dataCount} records)`
-              : `Chart data refreshed for ${dbIdentifier} (+${dataCount} records)`;
+                ? `Chart data loaded for ${dbIdentifier} (${dataCount} records)`
+                : `Chart data refreshed for ${dbIdentifier} (+${dataCount} records)`;
 
             toast.success(message, {
               position: "top-right",
@@ -326,6 +389,7 @@ const BacklogApac = () => {
     [
       graphBacklogService,
       DB_TO_LOG_MAPPING,
+      DB_TO_GRAPH_BACKLOG_PROC_MAPPING,
       isInitialGraphLoad,
       graphLastIds,
       getLastId,
@@ -341,12 +405,14 @@ const BacklogApac = () => {
       setErrors((prev) => ({ ...prev, [dbIdentifier]: null }));
 
       try {
-        // Use mapping to get the corresponding log identifier
+        // Use mapping to get the corresponding log identifier and procedure name
         const logIdentifier = DB_TO_LOG_MAPPING[dbIdentifier];
+        const backlogProcName = DB_TO_BACKLOG_PROC_MAPPING[dbIdentifier];
+        const logCountProcName = DB_TO_LOG_COUNT_PROC_MAPPING[dbIdentifier];
 
         const [backlogResult, logCountResult] = await Promise.all([
-          backlogService.fetchBacklogData(logIdentifier, true),
-          logCountService.fetchLogCountData(logIdentifier),
+          backlogService.fetchBacklogData(logIdentifier, backlogProcName, true),
+          logCountService.fetchLogCountData(logIdentifier, logCountProcName),
         ]);
 
         if (backlogResult.success) {
@@ -373,7 +439,7 @@ const BacklogApac = () => {
           }));
         } else {
           console.warn(
-            `Failed to fetch log count for ${dbIdentifier} (log: ${logIdentifier}):`,
+            `Failed to fetch log count for ${dbIdentifier} (log: ${logIdentifier}, proc: ${logCountProcName}):`,
             logCountResult.error
           );
           setLogCountData((prev) => ({
@@ -424,7 +490,70 @@ const BacklogApac = () => {
         setLoadingStates((prev) => ({ ...prev, [dbIdentifier]: false }));
       }
     },
-    [backlogService, logCountService, DB_TO_LOG_MAPPING]
+    [
+      backlogService,
+      logCountService,
+      DB_TO_LOG_MAPPING,
+      DB_TO_BACKLOG_PROC_MAPPING,
+      DB_TO_LOG_COUNT_PROC_MAPPING,
+    ]
+  );
+
+
+  // Made by Arjun
+
+  const handlefetchLogCountData = useCallback(
+    async (dbIdentifier, showToast = true) => {
+      setLoadingStates((prev) => ({ ...prev, [dbIdentifier]: true }));
+      setErrors((prev) => ({ ...prev, [dbIdentifier]: null }));
+
+      console.log("helo", dbIdentifier);
+      try {
+
+        const currentRange = dateTimeRangeLog[dbIdentifier];
+
+        console.log(currentRange);
+
+
+        let sqlQueryString = "";
+        if (currentRange) {
+          const fromDate = new Date(currentRange.fromDateTime);
+          const toDate = new Date(currentRange.toDateTime);
+
+          console.log(fromDate.toISOString(), toDate.toISOString());
+
+          sqlQueryString = `EXEC BOOMI_GET_DATA_BY_DATE @startDate = '${fromDate.toISOString()}', @endDate = '${toDate.toISOString()}'`;
+        }
+        else {
+          sqlQueryString = "EXEC BOOMI_GET_DATA_BY_DATE @startDate = '2024-08-25T08:40:11.182Z', @endDate = '2025-08-25T08:40:11.182Z'";
+        }
+
+        console.log("query string", sqlQueryString);
+
+        if (currentRange) {
+          const logCountResult = await axios.post(`http://10.4.33.184:8181/api/logtable/getDataBySqlQuery`, {
+            "db": "ASIA_Log",
+            "sqlQuery": sqlQueryString,
+          })
+
+          console.log("log count", logCountResult.data);
+
+
+          setLogCountData1((prev) => ({
+            ...prev,
+            [dbIdentifier]: logCountResult.data,
+          }));
+
+
+        }
+      } catch (err) {
+        console.error("Error fetching log count data:", err);
+        setErrors((prev) => ({ ...prev, [dbIdentifier]: err.message }));
+      } finally {
+        setLoadingStates((prev) => ({ ...prev, [dbIdentifier]: false }));
+      }
+    },
+    [graphBacklogService, DB_TO_BACKLOG_PROC_MAPPING1, DB_TO_LOG_MAPPING, dateTimeRangeLog]
   );
 
   // For refreshing graphdata BY Aman Singh
@@ -436,6 +565,7 @@ const BacklogApac = () => {
       if (isInitialGraphLoad[dbIdentifier]) {
         const intervalId = setInterval(() => {
           fetchGraphData(dbIdentifier, false); // Auto-refresh without toast
+          handlefetchLogCountData(dbIdentifier, false);
         }, 10000); // 10 seconds
 
         intervalIds[dbIdentifier] = intervalId;
@@ -446,7 +576,7 @@ const BacklogApac = () => {
     return () => {
       Object.values(intervalIds).forEach(clearInterval);
     };
-  }, [DATABASE_IDENTIFIERS, isInitialGraphLoad, fetchGraphData]);
+  }, [DATABASE_IDENTIFIERS, isInitialGraphLoad, fetchGraphData, handlefetchLogCountData]);
 
   // Fetch both table and chart data for a specific database identifier
   const fetchAllDataForDb = useCallback(
@@ -454,6 +584,7 @@ const BacklogApac = () => {
       await Promise.all([
         fetchBacklogData(dbIdentifier, false),
         fetchGraphData(dbIdentifier, false),
+        handlefetchLogCountData(dbIdentifier, false)
       ]);
 
       if (showToast) {
@@ -466,14 +597,16 @@ const BacklogApac = () => {
     [fetchBacklogData, fetchGraphData]
   );
 
-  // Fetch all database data (both table and chart)
   const fetchAllData = useCallback(
     async (showToast = true) => {
       setIsGlobalLoading(true);
 
       try {
         await Promise.all(
-          DATABASE_IDENTIFIERS.map((dbId) => fetchAllDataForDb(dbId, false))
+          DATABASE_IDENTIFIERS.map((dbId) => {
+            fetchAllDataForDb(dbId, false);
+          })
+
         );
 
         if (showToast) {
@@ -513,6 +646,8 @@ const BacklogApac = () => {
       [dbIdentifier]: tabKey,
     }));
 
+    handlefetchLogCountData(dbIdentifier, false);
+
     // Fetch chart data when switching to chart tab if not already loaded
     if (
       tabKey === "chart" &&
@@ -520,12 +655,26 @@ const BacklogApac = () => {
       !graphLoadingStates[dbIdentifier]
     ) {
       fetchGraphData(dbIdentifier, false);
+
     }
+
   };
 
   // Handle datetime range change
   const handleDateTimeChange = (dbIdentifier, field, value) => {
     setDateTimeRange((prev) => ({
+      ...prev,
+      [dbIdentifier]: {
+        ...prev[dbIdentifier],
+        [field]: value,
+      },
+    }));
+  };
+
+  //Made by Arjun
+  const handleDateTimeChangeLog = (dbIdentifier, field, value) => {
+    console.log(value);
+    setDateTimeRangeLog((prev) => ({
       ...prev,
       [dbIdentifier]: {
         ...prev[dbIdentifier],
@@ -548,7 +697,7 @@ const BacklogApac = () => {
     const fromDate = new Date(range.fromDateTime);
     const toDate = new Date(range.toDateTime);
 
-    // Validate dates
+
     if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
       toast.error("Invalid date/time format", {
         position: "top-right",
@@ -577,8 +726,57 @@ const BacklogApac = () => {
       return;
     }
 
-    fetchGraphData(dbIdentifier, false, true);
+    fetchGraphData(dbIdentifier, false);
     setShowDateTimePicker((prev) => ({
+      ...prev,
+      [dbIdentifier]: false,
+    }));
+  };
+
+  // Made by Arjun
+  const handleCustomRangeSearchLogCount = (dbIdentifier) => {
+    const range = dateTimeRangeLog[dbIdentifier];
+    if (!range || !range.fromDateTime || !range.toDateTime) {
+      toast.error("Please select both from and to date/time", {
+        position: "top-right",
+        autoClose: 3000,
+      });
+      return;
+    }
+
+    const fromDate = new Date(range.fromDateTime);
+    const toDate = new Date(range.toDateTime);
+
+
+    if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
+      toast.error("Invalid date/time format", {
+        position: "top-right",
+        autoClose: 3000,
+      });
+      return;
+    }
+
+    if (fromDate >= toDate) {
+      toast.error("From date/time must be earlier than to date/time", {
+        position: "top-right",
+        autoClose: 3000,
+      });
+      return;
+    }
+
+    const timeDiff = toDate.getTime() - fromDate.getTime();
+    const daysDiff = timeDiff / (1000 * 3600 * 24);
+
+    if (daysDiff > 30) {
+      toast.error("Date range cannot exceed 30 days for performance reasons", {
+        position: "top-right",
+        autoClose: 3000,
+      });
+      return;
+    }
+
+    handlefetchLogCountData(dbIdentifier, false);
+    setShowDateTimePickerLog((prev) => ({
       ...prev,
       [dbIdentifier]: false,
     }));
@@ -590,7 +788,17 @@ const BacklogApac = () => {
       ...prev,
       [dbIdentifier]: !prev[dbIdentifier],
     }));
-    };
+  };
+
+  // created by Arjun
+  const toggleDateTimePickerLogCount = (dbIdentifier) => {
+    setShowDateTimePickerLog((prev) => ({
+      ...prev,
+      [dbIdentifier]: !prev[dbIdentifier],
+    }));
+  };
+
+
 
   return (
     <Container
@@ -608,7 +816,9 @@ const BacklogApac = () => {
 
       <Row xs={1} md={2} lg={2} className="g-3" style={{ fontSize: "10px" }}>
         {DATABASE_IDENTIFIERS.map((dbIdentifier) => (
-          <Col key={dbIdentifier} className="p-1 mt-0">
+          <Col key={dbIdentifier} className="p-1 mt-0" style={{
+            width: "100%"
+          }}>
             <Card className="h-100 shadow-sm">
               <Card.Header className="bg-light py-1 d-flex justify-content-between align-items-center">
                 <div style={{ fontSize: "12px", fontWeight: "bold" }}>
@@ -638,7 +848,7 @@ const BacklogApac = () => {
                     style={{ fontSize: "13px", padding: "2px 8px" }}
                   >
                     {loadingStates[dbIdentifier] ||
-                    graphLoadingStates[dbIdentifier] ? (
+                      graphLoadingStates[dbIdentifier] ? (
                       <Spinner animation="border" size="sm" />
                     ) : (
                       <BiRefresh />
@@ -669,6 +879,7 @@ const BacklogApac = () => {
                         Chart
                       </Nav.Link>
                     </Nav.Item>
+
                   </Nav>
 
                   <Tab.Content>
@@ -684,104 +895,190 @@ const BacklogApac = () => {
                           logCountMap: logCountData[dbIdentifier],
                         }}
                       />
+                      <div className="p-2">
+                        <div className="d-flex flex-row gap-2">
+
+                          <div
+                            className="d-flex justify-content-center align-items-center flex-nowrap"
+                            style={{ height: "100%", whiteSpace: "nowrap" }}
+                          >
+                            <p
+                              style={{
+                                fontWeight: "bold",
+                                fontSize: "11px",
+                                margin: 0,
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              Log Count data - {dbIdentifier}
+                            </p>
+                            <Button
+                              variant="outline-primary"
+                              size="sm"
+                              onClick={() => toggleDateTimePickerLogCount(dbIdentifier)}
+                              style={{ fontSize: "11px", marginLeft: "6px", flexShrink: 0 }}
+                            >
+                              <BiCalendar />
+                            </Button>
+                          </div>
+
+                          {/* Date/Time Picker */}
+                          {showDateTimePickerLog[dbIdentifier] && (
+                            <Card className="border-0 w-100">
+                              <Card.Body className="d-flex flex-wrap align-items-center gap-2 p-0 bg-white">
+                                <div className="d-flex align-items-center flex-nowrap">
+                                  <Form.Label className="small mb-0 me-1" style={{ fontSize: "11px", whiteSpace: "nowrap" }}>
+                                    From
+                                  </Form.Label>
+                                  <Form.Control
+                                    type="datetime-local"
+                                    size="sm"
+                                    value={dateTimeRangeLog[dbIdentifier]?.fromDateTime || ""}
+                                    onChange={(e) =>
+                                      handleDateTimeChangeLog(dbIdentifier, "fromDateTime", e.target.value)
+                                    }
+                                    style={{ fontSize: "11px", maxWidth: "160px", padding: "2px 4px" }}
+                                  />
+                                </div>
+
+                                <div className="d-flex align-items-center flex-nowrap">
+                                  <Form.Label className="small mb-0 me-1" style={{ fontSize: "11px", whiteSpace: "nowrap" }}>
+                                    To
+                                  </Form.Label>
+                                  <Form.Control
+                                    type="datetime-local"
+                                    size="sm"
+                                    value={dateTimeRangeLog[dbIdentifier]?.toDateTime || ""}
+                                    onChange={(e) =>
+                                      handleDateTimeChangeLog(dbIdentifier, "toDateTime", e.target.value)
+                                    }
+                                    style={{ fontSize: "11px", maxWidth: "160px", padding: "2px 4px" }}
+                                  />
+                                </div>
+
+                                <Button
+                                  variant="primary"
+                                  size="sm"
+                                  onClick={() => handleCustomRangeSearchLogCount(dbIdentifier)}
+                                  disabled={graphLoadingStates[dbIdentifier]}
+                                  style={{ fontSize: "11px", minWidth: "50px", padding: "2px 6px", flexShrink: 0 }}
+                                >
+                                  <BiSearch className="me-1" />
+                                </Button>
+                              </Card.Body>
+                            </Card>
+                          )}
+                        </div>
+
+
+                        {graphErrors[dbIdentifier] ? (
+                          <div
+                            className="d-flex align-items-center justify-content-center text-danger"
+                            style={{ height: "300px", mt: 0 }}
+                          >
+                            <div className="text-center">
+                              <div style={{ fontSize: "14px" }}>
+                                Graph Error
+                              </div>
+                              <small style={{ fontSize: "12px" }}>
+                                {graphErrors[dbIdentifier]}
+                              </small>
+                            </div>
+                          </div>
+                        ) : (
+                          <ProgressLogCountChart
+                            data={logCountData1[dbIdentifier] || []}
+                            height={300}
+                            animationDuration={800}
+                            progressiveSpeed={150}
+                            nameDisplayMap={{
+                              USP_Get_Bin_Dtl: "Bin Detail",
+                              usp_Get_Assembly_Child_Part_Scrap:
+                                "Assembly Child Part Scrap",
+                            }}
+                            disableAnimation={2}
+                          />
+                        )}
+                      </div>
                     </Tab.Pane>
 
                     <Tab.Pane eventKey="chart">
                       <div className="p-2">
-                        {/* DateTime Range Picker */}
-                        <div className="mb-3">
-                          <div className="d-flex align-items-center gap-2 mb-2">
-                            <Button
+                        <div className="d-flex flex-row gap-2">
+                          <div
+                            className="d-flex justify-content-center align-items-center flex-nowrap gap-1"
+                            style={{ height: "100%", whiteSpace: "nowrap" }}
+                          >
+                            <p
+                              style={{
+                                fontWeight: "bold",
+                                fontSize: "11px",
+                                margin: 0,
+                                whiteSpace: "nowrap",
+                                marginRight:2,
+                              }}
+                            >
+                              Backlog trends - {dbIdentifier}
+                            </p>
+                             <Button
                               variant="outline-primary"
                               size="sm"
                               onClick={() => toggleDateTimePicker(dbIdentifier)}
                               style={{ fontSize: "11px", padding: "4px 8px" }}
                             >
                               <BiCalendar className="me-1" />
-                              Custom Range
+
                             </Button>
-                            {showDateTimePicker[dbIdentifier] && (
-                              <small className="text-muted">
-                                Select date/time range for chart data
-                              </small>
-                            )}
                           </div>
 
                           {showDateTimePicker[dbIdentifier] && (
-                            <Card className="bg-light border-0">
-                              <Card.Body className="p-2">
-                                <Row className="g-2">
-                                  <Col md={5}>
-                                    <Form.Group>
-                                      <Form.Label className="small mb-1">
-                                        From Date/Time
-                                      </Form.Label>
-                                      <Form.Control
-                                        type="datetime-local"
-                                        size="sm"
-                                        value={
-                                          dateTimeRange[dbIdentifier]
-                                            ?.fromDateTime || ""
-                                        }
-                                        onChange={(e) =>
-                                          handleDateTimeChange(
-                                            dbIdentifier,
-                                            "fromDateTime",
-                                            e.target.value
-                                          )
-                                        }
-                                        style={{ fontSize: "11px" }}
-                                      />
-                                    </Form.Group>
-                                  </Col>
-                                  <Col md={5}>
-                                    <Form.Group>
-                                      <Form.Label className="small mb-1">
-                                        To Date/Time
-                                      </Form.Label>
-                                      <Form.Control
-                                        type="datetime-local"
-                                        size="sm"
-                                        value={
-                                          dateTimeRange[dbIdentifier]
-                                            ?.toDateTime || ""
-                                        }
-                                        onChange={(e) =>
-                                          handleDateTimeChange(
-                                            dbIdentifier,
-                                            "toDateTime",
-                                            e.target.value
-                                          )
-                                        }
-                                        style={{ fontSize: "11px" }}
-                                      />
-                                    </Form.Group>
-                                  </Col>
-                                  <Col
-                                    md={2}
-                                    className="d-flex align-items-end"
-                                  >
-                                    <Button
-                                      variant="primary"
-                                      size="sm"
-                                      onClick={() =>
-                                        handleCustomRangeSearch(dbIdentifier)
-                                      }
-                                      disabled={
-                                        graphLoadingStates[dbIdentifier]
-                                      }
-                                      className="w-100"
-                                      style={{ fontSize: "11px" }}
-                                    >
-                                      <BiSearch className="me-1" />
-                                      Search
-                                    </Button>
-                                  </Col>
-                                </Row>
+                            <Card className="border-0 w-100">
+                              <Card.Body className="d-flex flex-wrap align-items-center gap-2 p-0 bg-white">
+                                <div className="d-flex align-items-center flex-nowrap">
+                                  <Form.Label className="small mb-0 me-1" style={{ fontSize: "11px", whiteSpace: "nowrap" }}>
+                                    From
+                                  </Form.Label>
+                                  <Form.Control
+                                    type="datetime-local"
+                                    size="sm"
+                                    value={dateTimeRange[dbIdentifier]?.fromDateTime || ""}
+                                    onChange={(e) =>
+                                      handleDateTimeChange(dbIdentifier, "fromDateTime", e.target.value)
+                                    }
+                                    style={{ fontSize: "11px", maxWidth: "160px", padding: "2px 4px" }}
+                                  />
+                                </div>
+
+                                <div className="d-flex align-items-center flex-nowrap">
+                                  <Form.Label className="small mb-0 me-1" style={{ fontSize: "11px", whiteSpace: "nowrap" }}>
+                                    To
+                                  </Form.Label>
+                                  <Form.Control
+                                    type="datetime-local"
+                                    size="sm"
+                                    value={dateTimeRange[dbIdentifier]?.toDateTime || ""}
+                                    onChange={(e) =>
+                                      handleDateTimeChange(dbIdentifier, "toDateTime", e.target.value)
+                                    }
+                                    style={{ fontSize: "11px", maxWidth: "160px", padding: "2px 4px" }}
+                                  />
+                                </div>
+
+                                <Button
+                                  variant="primary"
+                                  size="sm"
+                                  onClick={() => handleCustomRangeSearch(dbIdentifier)}
+                                  disabled={graphLoadingStates[dbIdentifier]}
+                                  style={{ fontSize: "11px", minWidth: "50px", padding: "2px 6px", flexShrink: 0 }}
+                                >
+                                  <BiSearch className="me-1" />
+                                </Button>
                               </Card.Body>
                             </Card>
+
                           )}
                         </div>
+
 
                         {/* Chart Content */}
                         {graphErrors[dbIdentifier] ? (
@@ -801,7 +1098,6 @@ const BacklogApac = () => {
                         ) : (
                           <ProgressiveLineChart
                             data={graphData[dbIdentifier] || []}
-                            title={`Backlog Trends - ${dbIdentifier}`}
                             height={300}
                             animationDuration={800}
                             progressiveSpeed={150}
@@ -814,7 +1110,10 @@ const BacklogApac = () => {
                           />
                         )}
                       </div>
+
                     </Tab.Pane>
+
+
                   </Tab.Content>
                 </Tab.Container>
               </Card.Body>

@@ -178,10 +178,6 @@
               "WhenOpened": "2025-07-31T11:07:38.125Z"
             },
             {
-              "$type": "Bookmark",
-              "Name": "ST:0:0:{99b8fa2f-ab90-4f57-9c32-949f146f1914}"
-            },
-            {
               "$type": "Document",
               "DocumentIndex": 10,
               "Title": "ProgressiveLineChart.jsx",

@@ -20,6 +20,17 @@ const Backlog = () => {
     []
   );
 
+   const DB_TO_BACKLOG_PROC_MAPPING = useMemo(
+        () => ({
+       "UK.MAPEX.PRD": "USP_INB_BACKLOG_Count",
+       "HU.MAPEX.9001.PRD": "USP_INB_BACKLOG_Count",
+      "HU.MAPEX.9003.PRD": "USP_INB_BACKLOG_Count",
+      "HU.MAPPS.PRD": "USP_INB_BACKLOG_Count",
+      "SP.MAPEX.PRD": "USP_INB_BACKLOG_Count",
+        }),
+        []
+      );
+
   const backlogService = useMemo(() => new BacklogService(), []);
 
   const [backlogData, setBacklogData] = useState({});
@@ -52,7 +63,8 @@ const Backlog = () => {
       setErrors((prev) => ({ ...prev, [dbIdentifier]: null }));
 
       try {
-        const result = await backlogService.fetchBacklogData(dbIdentifier);
+         const backlogProcName = DB_TO_BACKLOG_PROC_MAPPING[dbIdentifier];
+        const result = await backlogService.fetchBacklogData(dbIdentifier ,  backlogProcName ,true);
         if (result.success) {
           setBacklogData((prev) => ({ ...prev, [dbIdentifier]: result.data }));
           setLastUpdated((prev) => ({ ...prev, [dbIdentifier]: new Date() }));
@@ -76,16 +88,22 @@ const Backlog = () => {
         setLoadingStates((prev) => ({ ...prev, [dbIdentifier]: false }));
       }
     },
-    [backlogService]
+    [backlogService,DB_TO_BACKLOG_PROC_MAPPING,]
   );
 
   const fetchAllData = useCallback(
     async (showToast = true) => {
       setIsGlobalLoading(true);
       try {
+
+         const procNames = DATABASE_IDENTIFIERS.map(
+        (dbId) => DB_TO_BACKLOG_PROC_MAPPING[dbId]
+      );
+
         const results = await backlogService.fetchMultipleBacklogData(
-          DATABASE_IDENTIFIERS
+          DATABASE_IDENTIFIERS,procNames
         );
+       
         const newBacklogData = {};
         const newErrors = {};
         const newLastUpdated = {};
@@ -131,7 +149,7 @@ const Backlog = () => {
         setIsGlobalLoading(false);
       }
     },
-    [DATABASE_IDENTIFIERS, backlogService]
+    [DATABASE_IDENTIFIERS, backlogService, DB_TO_BACKLOG_PROC_MAPPING]
   );
 
   useEffect(() => {

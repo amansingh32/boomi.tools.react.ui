@@ -8,6 +8,8 @@ import BacklogService from "../services/backlogService";
 import AutoRefresh from "../components/AutoRefresh";
 import DataTable from "../components/DataTable";
 
+// Backlog service procedures
+
 const BacklogUSA = () => {
   const DATABASE_IDENTIFIERS = useMemo(
     () => [
@@ -15,6 +17,14 @@ const BacklogUSA = () => {
     ],
     []
   );
+  
+  // Mapping between database identifiers and their corresponding backlog procedure names
+    const DB_TO_BACKLOG_PROC_MAPPING = useMemo(
+      () => ({
+        "US.MAPEX.PRD": "USP_INB_BACKLOG_Count",
+      }),
+      []
+    );
 
   const backlogService = useMemo(() => new BacklogService(), []);
 
@@ -48,7 +58,8 @@ const BacklogUSA = () => {
       setErrors((prev) => ({ ...prev, [dbIdentifier]: null }));
 
       try {
-        const result = await backlogService.fetchBacklogData(dbIdentifier);
+         const backlogProcName = DB_TO_BACKLOG_PROC_MAPPING[dbIdentifier];
+        const result = await backlogService.fetchBacklogData(dbIdentifier , backlogProcName ,true);
         if (result.success) {
           setBacklogData((prev) => ({ ...prev, [dbIdentifier]: result.data }));
           setLastUpdated((prev) => ({ ...prev, [dbIdentifier]: new Date() }));
@@ -72,15 +83,22 @@ const BacklogUSA = () => {
         setLoadingStates((prev) => ({ ...prev, [dbIdentifier]: false }));
       }
     },
-    [backlogService]
+    [backlogService,
+   DB_TO_BACKLOG_PROC_MAPPING,
+    ]
   );
 
   const fetchAllData = useCallback(
     async (showToast = true) => {
       setIsGlobalLoading(true);
       try {
+
+        const procNames = DATABASE_IDENTIFIERS.map(
+        (dbId) => DB_TO_BACKLOG_PROC_MAPPING[dbId]
+      );
+
         const results = await backlogService.fetchMultipleBacklogData(
-          DATABASE_IDENTIFIERS
+          DATABASE_IDENTIFIERS,procNames
         );
         const newBacklogData = {};
         const newErrors = {};
@@ -127,7 +145,7 @@ const BacklogUSA = () => {
         setIsGlobalLoading(false);
       }
     },
-    [DATABASE_IDENTIFIERS, backlogService]
+    [DATABASE_IDENTIFIERS, backlogService ,DB_TO_BACKLOG_PROC_MAPPING]
   );
 
   useEffect(() => {
